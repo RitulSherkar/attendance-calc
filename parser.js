@@ -1,7 +1,7 @@
 const fs = require('fs');
 const PDFParser = require("pdf2json");
 
-function parsePDF(pdfPath) {
+function parsePDF(pdfBuffer) {
     return new Promise((resolve, reject) => {
         const pdfParser = new PDFParser();
         
@@ -56,7 +56,7 @@ function parsePDF(pdfPath) {
             resolve(timetable);
         });
 
-        pdfParser.loadPDF(pdfPath);
+        pdfParser.parseBuffer(pdfBuffer);
     });
 }
 

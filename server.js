@@ -1,22 +1,12 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const { parsePDF } = require('./parser');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Setup multer for PDF uploads
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, 'uploads/');
-    },
-    filename: (req, file, cb) => {
-        cb(null, Date.now() + path.extname(file.originalname));
-    }
-});
-const upload = multer({ storage: storage });
+// Setup multer for memory storage (Vercel completely read-only serverless compatible)
+const upload = multer({ storage: multer.memoryStorage() });
 
 // Serve static files from 'public' directory
 app.use(express.static('public'));
@@ -27,19 +17,8 @@ app.post('/api/upload', upload.single('pdfFile'), async (req, res) => {
             return res.status(400).json({ error: 'No PDF file uploaded' });
         }
 
-        const pdfPath = req.file.path;
-        
-        // Extract timetable using our parser
-        const timetable = await parsePDF(pdfPath);
-
-        // Store as a dataset
-        const datasetPath = path.join(__dirname, 'dataset.json');
-        
-        // For simplicity, we just overwrite the dataset. In a real app we might append.
-        fs.writeFileSync(datasetPath, JSON.stringify(timetable, null, 2));
-
-        // Delete the uploaded PDF after processing to keep it clean
-        fs.unlinkSync(pdfPath);
+        // Extract timetable directly from memory buffer
+        const timetable = await parsePDF(req.file.buffer);
 
         res.json({
             message: 'PDF successfully parsed',
@@ -53,6 +32,11 @@ app.post('/api/upload', upload.single('pdfFile'), async (req, res) => {
     }
 });
 
-app.listen(PORT, () => {
-    console.log(`Server running optimally on http://localhost:${PORT}`);
-});
+if (process.env.NODE_ENV !== 'production') {
+    app.listen(PORT, () => {
+        console.log(`Server running optimally on http://localhost:${PORT}`);
+    });
+}
+
+// Export for Vercel
+module.exports = app;
